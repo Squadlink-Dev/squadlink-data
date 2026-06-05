@@ -106,6 +106,11 @@ def sort_squads(metric: str, limit: Optional[int] = None):
 
 # --- Endpoints ---
 
+@app.get("/health", tags=["General"])
+def health_check():
+    """Simple health check endpoint to keep the server warm."""
+    return {"status": "ok"}
+
 @app.get("/", tags=["General"])
 def read_root():
     """Welcome endpoint with listed API routes."""

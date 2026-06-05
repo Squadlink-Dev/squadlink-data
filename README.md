@@ -11,6 +11,9 @@ If you use our data or this API in your own projects, websites, or discord bots,
 
 Once hosted, you can make `GET` requests to the following endpoints:
 
+### 0. `GET /health`
+Simple endpoint used to check if the API is online and to keep the service "warm" (prevent spin-down).
+
 ### 1. `GET /api/v1/squads`
 Returns the entire JSON payload of all current squad rankings.
 
