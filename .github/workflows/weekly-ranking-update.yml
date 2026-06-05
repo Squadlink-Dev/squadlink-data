@@ -1,10 +1,10 @@
-name: Monthly Ranking Update
+name: Weekly Ranking Update
 
 on:
   workflow_dispatch:  # Allows manual triggering from the GitHub UI
   schedule:
-    # Runs at 00:00 UTC on the 1st and 15th day of every month, which is suitable for monthly updates
-    - cron: '0 0 1,15 * *'
+    # Runs at 00:00 UTC every Sunday
+    - cron: '0 0 * * 0'
 
 jobs:
   update-rankings:
@@ -40,8 +40,8 @@ jobs:
         set -x
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git add squad_rankings.json
-        git commit -m "Automated monthly ranking update"
+        git add squad_rankings.json squad_member_counts.csv
+        git commit -m "Automated weekly ranking update"
         git push
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
