@@ -1,21 +1,71 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict
 import json
 import os
+
+# --- Models for Documentation (Swagger UI) ---
+
+class SquadStats(BaseModel):
+    total_members: int = Field(..., example=171)
+    level: float = Field(..., example=100.0)
+    killsELO: float = Field(..., example=2500.0)
+    gamesELO: float = Field(..., example=2450.0)
+    coins: int = Field(..., example=500000)
+
+class AllSquadsResponse(BaseModel):
+    last_updated: float = Field(..., example=1780289247.585727)
+    squad_stats: Dict[str, SquadStats]
+
+class SquadResponse(BaseModel):
+    squad: str = Field(..., example="CAESAR")
+    stats: SquadStats
+    last_updated: float = Field(..., example=1780289247.585727)
+
+class RankingEntry(BaseModel):
+    squad: str = Field(..., example="CAESAR")
+    stats: Dict[str, float] = Field(..., example={"total_members": 171})
+
+class RankingResponse(BaseModel):
+    metric: str = Field(..., example="total_members")
+    total_squads: int = Field(..., example=542)
+    limit: Optional[int] = Field(None, example=10)
+    rankings: List[RankingEntry]
+    last_updated: float = Field(..., example=1780289247.585727)
+
+class ErrorIssue(BaseModel):
+    message: str = Field(..., example="Input validation failed")
+
+class ErrorResponse(BaseModel):
+    message: str = Field(..., example="Internal Server Error")
+    code: str = Field(..., example="BAD_REQUEST")
+    issues: List[ErrorIssue] = Field(default_factory=list)
+
+# --- App Initialization ---
 
 app = FastAPI(
     title="SquadLink API", 
     description="API to access squad rankings and historical member counts.",
-    version="1.0.0"
+    version="1.0.0",
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        429: {"model": ErrorResponse}
+    }
 )
 
 RANKING_FILE = "squad_rankings.json"
 CSV_FILE = "squad_member_counts.csv"
 
+# --- Helper Functions ---
+
 def load_rankings():
     if not os.path.exists(RANKING_FILE):
-        raise HTTPException(status_code=404, detail="Ranking data not found.")
+        raise HTTPException(
+            status_code=404, 
+            detail={"message": "Ranking data not found.", "code": "NOT_FOUND", "issues": []}
+        )
     with open(RANKING_FILE, "r") as f:
         return json.load(f)
 
@@ -30,11 +80,13 @@ def sort_squads(metric: str, limit: Optional[int] = None):
         reverse=True
     )
     
-    # Format the result
-    result = [
-        {"squad": name, "stats": stats} 
-        for name, stats in sorted_squads
-    ]
+    # Format the result - now ONLY returning the requested metric
+    result = []
+    for name, stats in sorted_squads:
+        result.append({
+            "squad": name,
+            "stats": {metric: stats.get(metric, 0)}
+        })
     
     if limit:
         result = result[:limit]
@@ -42,13 +94,16 @@ def sort_squads(metric: str, limit: Optional[int] = None):
     return {
         "metric": metric,
         "total_squads": len(sorted_squads),
-        "limit": limit if limit else "none",
+        "limit": limit,
         "rankings": result,
         "last_updated": data.get("last_updated")
     }
 
+# --- Endpoints ---
+
 @app.get("/", tags=["General"])
 def read_root():
+    """Welcome endpoint with listed API routes."""
     return {
         "message": "Welcome to the SquadLink API", 
         "endpoints": {
@@ -59,56 +114,58 @@ def read_root():
         }
     }
 
-@app.get("/api/v1/squads", tags=["Squads"])
+@app.get("/api/v1/squads", tags=["Squads"], response_model=AllSquadsResponse)
 def get_all_squads():
-    """Returns the entire squad rankings JSON."""
+    """Returns the entire squad rankings JSON payload."""
     return load_rankings()
 
-@app.get("/api/v1/squads/{squad_name}", tags=["Squads"])
+@app.get("/api/v1/squads/{squad_name}", tags=["Squads"], response_model=SquadResponse)
 def get_squad(squad_name: str):
-    """Returns data for a specific squad."""
+    """Returns detailed statistics for a specific squad."""
     data = load_rankings()
     squads = data.get("squad_stats", {})
     
     if squad_name not in squads:
-        raise HTTPException(status_code=404, detail=f"Squad '{squad_name}' not found.")
+        raise HTTPException(
+            status_code=404, 
+            detail={"message": f"Squad '{squad_name}' not found.", "code": "NOT_FOUND", "issues": []}
+        )
     
     return {"squad": squad_name, "stats": squads[squad_name], "last_updated": data.get("last_updated")}
 
-@app.get("/api/v1/rankings/level", tags=["Rankings"])
+@app.get("/api/v1/rankings/level", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_level(limit: Optional[int] = Query(None, description="Number of top squads to return")):
-    """Returns squads ranked by average Level."""
+    """Returns squads ranked by average Level. Output only includes squad name and level."""
     return sort_squads("level", limit)
 
-@app.get("/api/v1/rankings/killsELO", tags=["Rankings"])
+@app.get("/api/v1/rankings/killsELO", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_kills_elo(limit: Optional[int] = Query(None, description="Number of top squads to return")):
-    """Returns squads ranked by average Kills ELO."""
+    """Returns squads ranked by average Kills ELO. Output only includes squad name and killsELO."""
     return sort_squads("killsELO", limit)
 
-@app.get("/api/v1/rankings/gamesELO", tags=["Rankings"])
+@app.get("/api/v1/rankings/gamesELO", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_games_elo(limit: Optional[int] = Query(None, description="Number of top squads to return")):
-    """Returns squads ranked by average Games ELO."""
+    """Returns squads ranked by average Games ELO. Output only includes squad name and gamesELO."""
     return sort_squads("gamesELO", limit)
 
-@app.get("/api/v1/rankings/coins", tags=["Rankings"])
+@app.get("/api/v1/rankings/coins", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_coins(limit: Optional[int] = Query(None, description="Number of top squads to return")):
-    """Returns squads ranked by total Coins."""
+    """Returns squads ranked by total Coins. Output only includes squad name and coins."""
     return sort_squads("coins", limit)
 
-@app.get("/api/v1/rankings/members", tags=["Rankings"])
+@app.get("/api/v1/rankings/members", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_members(limit: Optional[int] = Query(None, description="Number of top squads to return")):
-    """Returns squads ranked by total Member Count."""
+    """Returns squads ranked by total Member Count. Output only includes squad name and total_members."""
     return sort_squads("total_members", limit)
 
 @app.get("/api/v1/history/member-counts", tags=["History"])
 def get_csv():
-    """Returns the historical member count CSV file."""
+    """Returns the historical member count CSV file showing growth over time."""
     if not os.path.exists(CSV_FILE):
-        raise HTTPException(status_code=404, detail="CSV tracking data not found.")
-    return FileResponse(CSV_FILE, media_type="text/csv", filename="squad_member_counts.csv")
-    """Returns the historical member count CSV file."""
-    if not os.path.exists(CSV_FILE):
-        raise HTTPException(status_code=404, detail="CSV tracking data not found.")
+        raise HTTPException(
+            status_code=404, 
+            detail={"message": "CSV tracking data not found.", "code": "NOT_FOUND", "issues": []}
+        )
     return FileResponse(CSV_FILE, media_type="text/csv", filename="squad_member_counts.csv")
 
 if __name__ == "__main__":
