@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Any
 import json
 import os
 
@@ -12,6 +12,11 @@ class SquadStats(BaseModel):
     level: float = Field(..., example=0.0)
     killsELO: float = Field(..., example=0.0)
     gamesELO: float = Field(..., example=0.0)
+    wins: int = Field(..., example=0)
+    losses: int = Field(..., example=0)
+    kills_per_vehicle: int = Field(..., example=0)
+    kills_per_weapon: int = Field(..., example=0)
+    deaths: int = Field(..., example=0)
     coins: int = Field(..., example=0)
 
 class AllSquadsResponse(BaseModel):
@@ -25,7 +30,7 @@ class SquadResponse(BaseModel):
 
 class RankingEntry(BaseModel):
     squad: str = Field(..., example="SQUAD")
-    stats: Dict[str, float] = Field(..., example={"total_members": 0})
+    stats: Dict[str, Any] = Field(..., example={"total_members": 0})
 
 class RankingResponse(BaseModel):
     metric: str = Field(..., example="total_members")
@@ -35,11 +40,11 @@ class RankingResponse(BaseModel):
     last_updated: float = Field(..., example=0.0)
 
 class ErrorIssue(BaseModel):
-    message: str = Field(..., example="Input validation failed")
+    message: str = Field(..., example="string")
 
 class ErrorResponse(BaseModel):
-    message: str = Field(..., example="Internal Server Error")
-    code: str = Field(..., example="BAD_REQUEST")
+    message: str = Field(..., example="string")
+    code: str = Field(..., example="string")
     issues: List[ErrorIssue] = Field(default_factory=list)
 
 # --- App Initialization ---
@@ -147,6 +152,16 @@ def get_rankings_by_kills_elo(limit: Optional[int] = Query(None, description="Nu
 def get_rankings_by_games_elo(limit: Optional[int] = Query(None, description="Number of top squads to return")):
     """Returns squads ranked by average Games ELO. Output only includes squad name and gamesELO."""
     return sort_squads("gamesELO", limit)
+
+@app.get("/api/v1/rankings/wins", tags=["Rankings"], response_model=RankingResponse)
+def get_rankings_by_wins(limit: Optional[int] = Query(None, description="Number of top squads to return")):
+    """Returns squads ranked by total Wins. Output only includes squad name and wins."""
+    return sort_squads("wins", limit)
+
+@app.get("/api/v1/rankings/losses", tags=["Rankings"], response_model=RankingResponse)
+def get_rankings_by_losses(limit: Optional[int] = Query(None, description="Number of top squads to return")):
+    """Returns squads ranked by total Losses. Output only includes squad name and losses."""
+    return sort_squads("losses", limit)
 
 @app.get("/api/v1/rankings/coins", tags=["Rankings"], response_model=RankingResponse)
 def get_rankings_by_coins(limit: Optional[int] = Query(None, description="Number of top squads to return")):
