@@ -8,31 +8,31 @@ import os
 # --- Models for Documentation (Swagger UI) ---
 
 class SquadStats(BaseModel):
-    total_members: int = Field(..., example=171)
-    level: float = Field(..., example=100.0)
-    killsELO: float = Field(..., example=2500.0)
-    gamesELO: float = Field(..., example=2450.0)
-    coins: int = Field(..., example=500000)
+    total_members: int = Field(..., example=0)
+    level: float = Field(..., example=0.0)
+    killsELO: float = Field(..., example=0.0)
+    gamesELO: float = Field(..., example=0.0)
+    coins: int = Field(..., example=0)
 
 class AllSquadsResponse(BaseModel):
-    last_updated: float = Field(..., example=1780289247.585727)
+    last_updated: float = Field(..., example=0.0)
     squad_stats: Dict[str, SquadStats]
 
 class SquadResponse(BaseModel):
-    squad: str = Field(..., example="CAESAR")
+    squad: str = Field(..., example="SQUAD")
     stats: SquadStats
-    last_updated: float = Field(..., example=1780289247.585727)
+    last_updated: float = Field(..., example=0.0)
 
 class RankingEntry(BaseModel):
-    squad: str = Field(..., example="CAESAR")
-    stats: Dict[str, float] = Field(..., example={"total_members": 171})
+    squad: str = Field(..., example="SQUAD")
+    stats: Dict[str, float] = Field(..., example={"total_members": 0})
 
 class RankingResponse(BaseModel):
     metric: str = Field(..., example="total_members")
-    total_squads: int = Field(..., example=542)
-    limit: Optional[int] = Field(None, example=10)
+    total_squads: int = Field(..., example=0)
+    limit: Optional[int] = Field(None, example=0)
     rankings: List[RankingEntry]
-    last_updated: float = Field(..., example=1780289247.585727)
+    last_updated: float = Field(..., example=0.0)
 
 class ErrorIssue(BaseModel):
     message: str = Field(..., example="Input validation failed")
