@@ -105,7 +105,20 @@ def generate_ranking_data():
         squad_kills_elo = []
         squad_games_elo = []
         total_wins = 0
+        total_wins_deathmatch = 0
+        total_wins_capture_point = 0
+        total_wins_vehicle_escort = 0
+        total_wins_package_drop = 0
+        total_wins_missile_launch = 0
+        total_wins_battle_royale = 0
+        
         total_losses = 0
+        total_losses_deathmatch = 0
+        total_losses_capture_point = 0
+        total_losses_vehicle_escort = 0
+        total_losses_package_drop = 0
+        total_losses_missile_launch = 0
+
         total_kills_per_vehicle = 0
         total_kills_per_weapon = 0
         total_deaths = 0
@@ -125,22 +138,51 @@ def generate_ranking_data():
 
             # NOTE: If we want to get wins, losses, kills, deaths... we HAVE to call `getPlayer`
             # which takes ~8 hours for 10,000+ members at 20 requests/minute.
-            # Thus, we've bypassed the `getPlayer` request to save 10k requests, which drastically 
-            # speeds up execution time and avoids massive rate limiting delays!
             
             player_stats = make_api_request(PLAYER_STATS_URL.format(uid))
             if player_stats:
                 total_api_calls_made += 1
                 
                 # Check and sum stats that are dictionaries
-                # Wins and Losses
-                player_wins_data = player_stats.get("wins")
+                # Wins
+                player_wins_data = player_stats.get("wins", {})
                 if isinstance(player_wins_data, dict):
-                    total_wins += player_wins_data.get("m00", 0)
+                    # Individual Win Categories
+                    dm_w = player_wins_data.get("m00", 0)
+                    cp_w = player_wins_data.get("m07", 0)
+                    ve_w = player_wins_data.get("m08", 0)
+                    pd_w = player_wins_data.get("m09", 0)
+                    ml_w = player_wins_data.get("m10", 0)
+                    br_w = player_wins_data.get("m11", 0)
+                    
+                    total_wins_deathmatch += dm_w
+                    total_wins_capture_point += cp_w
+                    total_wins_vehicle_escort += ve_w
+                    total_wins_package_drop += pd_w
+                    total_wins_missile_launch += ml_w
+                    total_wins_battle_royale += br_w
+                    
+                    # Total Wins (Legacy field)
+                    total_wins += (dm_w + cp_w + ve_w + pd_w + ml_w + br_w)
 
-                player_losses_data = player_stats.get("losses")
+                # Losses
+                player_losses_data = player_stats.get("losses", {})
                 if isinstance(player_losses_data, dict):
-                    total_losses += player_losses_data.get("m00", 0)
+                    # Individual Loss Categories
+                    dm_l = player_losses_data.get("m00", 0)
+                    cp_l = player_losses_data.get("m07", 0)
+                    ve_l = player_losses_data.get("m08", 0)
+                    pd_l = player_losses_data.get("m09", 0)
+                    ml_l = player_losses_data.get("m10", 0)
+                    
+                    total_losses_deathmatch += dm_l
+                    total_losses_capture_point += cp_l
+                    total_losses_vehicle_escort += ve_l
+                    total_losses_package_drop += pd_l
+                    total_losses_missile_launch += ml_l
+                    
+                    # Total Losses (Legacy field)
+                    total_losses += (dm_l + cp_l + ve_l + pd_l + ml_l)
                 
                 # Kills per vehicle (ignore v30)
                 kills_per_vehicle_data = player_stats.get("kills_per_vehicle", {})
@@ -164,7 +206,18 @@ def generate_ranking_data():
                 "killsELO": sum(squad_kills_elo) / len(squad_kills_elo) if squad_kills_elo else 0,
                 "gamesELO": sum(squad_games_elo) / len(squad_games_elo) if squad_games_elo else 0,
                 "wins": total_wins,
+                "wins_deathmatch": total_wins_deathmatch,
+                "wins_capture_point": total_wins_capture_point,
+                "wins_vehicle_escort": total_wins_vehicle_escort,
+                "wins_package_drop": total_wins_package_drop,
+                "wins_missile_launch": total_wins_missile_launch,
+                "wins_battle_royale": total_wins_battle_royale,
                 "losses": total_losses,
+                "losses_deathmatch": total_losses_deathmatch,
+                "losses_capture_point": total_losses_capture_point,
+                "losses_vehicle_escort": total_losses_vehicle_escort,
+                "losses_package_drop": total_losses_package_drop,
+                "losses_missile_launch": total_losses_missile_launch,
                 "kills_per_vehicle": total_kills_per_vehicle,
                 "kills_per_weapon": total_kills_per_weapon,
                 "deaths": total_deaths,
@@ -174,7 +227,8 @@ def generate_ranking_data():
              squad_stats_all[squad_name] = {
                 "total_members": 0,
                 "level": 0, "killsELO": 0, "gamesELO": 0,
-                "wins": 0, "losses": 0,
+                "wins": 0, "wins_deathmatch": 0, "wins_capture_point": 0, "wins_vehicle_escort": 0, "wins_package_drop": 0, "wins_missile_launch": 0, "wins_battle_royale": 0,
+                "losses": 0, "losses_deathmatch": 0, "losses_capture_point": 0, "losses_vehicle_escort": 0, "losses_package_drop": 0, "losses_missile_launch": 0,
                 "kills_per_vehicle": 0, "kills_per_weapon": 0, "deaths": 0, "coins": 0
             }
         
