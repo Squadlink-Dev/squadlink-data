@@ -14,8 +14,9 @@ PLAYER_STATS_URL = "https://wbapi.wbpjs.com/players/getPlayer?uid={}"
 # Output File
 RANKING_DATA_FILE = 'squad_rankings.json'
 
-def make_api_request(url):
-    """Wrapper to handle rate limiting implicitly."""
+def make_api_request(url, max_retries=3):
+    """Wrapper to handle rate limiting and transient 500 errors."""
+    retries = 0
     while True:
         try:
             response = requests.get(url)
@@ -33,6 +34,14 @@ def make_api_request(url):
                 print(f"    - Rate limit hit (HTTPError)! Sleeping for {reset_time} seconds...")
                 time.sleep(reset_time)
                 continue
+            
+            if response.status_code == 500 and retries < max_retries:
+                retries += 1
+                wait_time = 5 * retries  # 5s, 10s, 15s...
+                print(f"    - 500 Internal Server Error (Attempt {retries}/{max_retries}). Retrying in {wait_time}s...")
+                time.sleep(wait_time)
+                continue
+                
             print(f"    - HTTP Error: {e}")
             return None
         except requests.exceptions.RequestException as e:
