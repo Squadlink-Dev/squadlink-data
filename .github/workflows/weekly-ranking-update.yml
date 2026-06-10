@@ -41,7 +41,8 @@ jobs:
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
         git add squad_rankings.json squad_member_counts.csv
-        git commit -m "Automated weekly ranking update"
+        git commit -m "Automated weekly ranking update" || exit 0
+        git pull --rebase
         git push
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
