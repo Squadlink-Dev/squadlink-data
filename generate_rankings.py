@@ -4,6 +4,7 @@ import datetime
 import time
 import os
 import csv
+from urllib.parse import quote
 
 # --- Constants ---
 # API Endpoints
@@ -98,8 +99,20 @@ def generate_ranking_data():
 
     print("Starting detailed data collection for each squad...")
 
-    for squad_name in all_squads:
-        squad_name_clean = squad_name.replace(" ", "%20")
+    for squad_entry in all_squads:
+        if isinstance(squad_entry, str):
+            squad_name = squad_entry
+        elif isinstance(squad_entry, dict):
+            # API now returns objects like {"squad": "NAME", ...}
+            squad_name = squad_entry.get("squad") or squad_entry.get("name")
+        else:
+            squad_name = None
+
+        if not isinstance(squad_name, str) or not squad_name.strip():
+            print(f"    - Invalid squad entry: {squad_entry!r}. Skipping.")
+            continue
+
+        squad_name_clean = quote(squad_name.strip(), safe="")
         
         print(f"  > Processing squad: {squad_name}")
 
